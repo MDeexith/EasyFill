@@ -203,9 +203,8 @@ export default function BrowserScreen({ route, navigation }) {
   const [multiStepActive, setMultiStepActive] = useState(false);
   const [stepCount, setStepCount] = useState(1);
   const multiStepActiveRef = useRef(false);
-  // Cloudflare recovery: once a challenge is seen we swap to an
-  // Android-consistent UA for the rest of this browser session.
-  const [userAgent, setUserAgent] = useState(WEBVIEW_USER_AGENT);
+  // Keep the native Android user agent stable across sign-in redirects.
+  const [userAgent, setUserAgent] = useState(Platform.OS === 'android' ? undefined : WEBVIEW_USER_AGENT);
   const uaDowngradedRef = useRef(false);
 
   const urlRef = useRef(initialUrl);
@@ -311,7 +310,7 @@ export default function BrowserScreen({ route, navigation }) {
   // Cloudflare interstitials — crawling / mutating the challenge page trips
   // its integrity checks and restarts the verification loop.
   const injectScanner = useCallback(() => {
-    webViewRef.current?.injectJavaScript(CF_CHALLENGE_PROBE);
+    if (Platform.OS !== 'android') webViewRef.current?.injectJavaScript(CF_CHALLENGE_PROBE);
     webViewRef.current?.injectJavaScript(
       `if (!(${CF_CHALLENGE_MARKERS})) { ${FORM_SCANNER_JS} }; true;`
     );
@@ -976,7 +975,7 @@ export default function BrowserScreen({ route, navigation }) {
         // reject the clearance cookie and re-challenge in a loop. Drop to a
         // consistent mobile UA (once per session) and reload so the challenge
         // can actually complete.
-        if (!uaDowngradedRef.current) {
+        if (Platform.OS !== 'android' && !uaDowngradedRef.current) {
           uaDowngradedRef.current = true;
           setUserAgent(FALLBACK_MOBILE_UA);
           setTimeout(() => webViewRef.current?.reload(), 300);

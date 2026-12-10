@@ -12,7 +12,7 @@ function fixture() {
     querySelector: () => null, getElementById: () => null,
     getElementsByTagName: tag => tag === 'iframe' ? state.iframes : [],
   };
-  const window = { ReactNativeWebView: { postMessage: raw => messages.push(JSON.parse(raw)) } };
+  const window = { location: { href: 'https://careers.example/jobs' }, ReactNativeWebView: { postMessage: raw => messages.push(JSON.parse(raw)) } };
   function element(attrs = {}, tag = 'INPUT') {
     const el = {
       tagName: tag, nodeType: 1, id: '', visible: true,
@@ -141,6 +141,27 @@ test.each([1, 2, 'popup'])('uses a legend only for a single visible dropdown (%s
   );
 });
 
+
+test.each(['login', 'uas/login-submit', 'checkpoint/challenge', 'oauth/v2/authorization', 'jobs/view/123'])(
+  'only scans the application stage of a LinkedIn session (%s)', path => {
+    const dom = fixture();
+    dom.window.location = new URL('https://www.linkedin.com/' + path);
+    dom.install();
+    expect(Boolean(dom.window.__AF_SCANNER_INSTALLED__)).toBe(path.startsWith('jobs/'));
+  },
+);
+
+test.each([
+  'https://login.example/session?return_to=https://acme.wd5.myworkdayjobs.com/en-US/Careers',
+  'https://acme.wd5.myworkdayjobs.com/session/check',
+])('leaves a sign-in session iframe embedded: %s', src => {
+  const dom = fixture();
+  dom.window.location = { href: 'https://acme.wd5.myworkdayjobs.com/en-US/Careers/login' };
+  dom.state.iframes = [{ src }];
+  dom.install();
+  jest.advanceTimersByTime(900);
+  expect(dom.messages.filter(message => message.type === 'ATS_IFRAME_DETECTED')).toEqual([]);
+});
 
 test('detects a cross-origin Workday application iframe', () => {
   const dom = fixture();

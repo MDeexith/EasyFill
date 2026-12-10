@@ -1,5 +1,13 @@
 export const FORM_SCANNER_JS = `
 (function() {
+  var page = window.location;
+  if (page && /(^|\\.)linkedin\\.com$/i.test(page.hostname) &&
+      /^\\/(login|uas|checkpoint|authwall|oauth)(?:\\/|$)/i.test(page.pathname)) {
+    if (window.__AF_SCANNER_CLEANUP__) window.__AF_SCANNER_CLEANUP__();
+    window.__AF_SCANNER_INSTALLED__ = false;
+    window.__AF_RESCAN__ = undefined;
+    return;
+  }
   if (window.__AF_SCANNER_INSTALLED__) {
     if (window.__AF_RESCAN__) window.__AF_RESCAN__();
     return;
@@ -36,11 +44,17 @@ export const FORM_SCANNER_JS = `
     return false;
   }
 
-  var ATS_DOMAIN_RE = /\\b(boards\\.greenhouse\\.io|job-boards\\.greenhouse\\.io|jobs\\.lever\\.co|app\\.lever\\.co|wd\\d+\\.myworkdayjobs\\.com|apply\\.workable\\.com|smartrecruiters\\.com|icims\\.com|taleo\\.net|jobvite\\.com|ashbyhq\\.com|recruitee\\.com|bamboohr\\.com)\\b/i;
+  var ATS_DOMAIN_RE = /(?:^|\\.)(boards\\.greenhouse\\.io|job-boards\\.greenhouse\\.io|jobs\\.lever\\.co|app\\.lever\\.co|wd\\d+\\.myworkdayjobs\\.com|apply\\.workable\\.com|smartrecruiters\\.com|icims\\.com|taleo\\.net|jobvite\\.com|ashbyhq\\.com|recruitee\\.com|bamboohr\\.com)$/i;
 
   function reportAtsIframe(src) {
     if (!src || !window.ReactNativeWebView) return false;
-    if (!ATS_DOMAIN_RE.test(src)) return false;
+    try {
+      var page = new URL(window.location.href);
+      var target = new URL(src, page.href);
+      if (!/^https?:$/.test(target.protocol) || target.origin === page.origin ||
+          !ATS_DOMAIN_RE.test(target.hostname)) return false;
+      src = target.href;
+    } catch (e) { return false; }
     if (!window.__AF_ATS_REPORTED__) window.__AF_ATS_REPORTED__ = {};
     if (window.__AF_ATS_REPORTED__[src]) return true;
     window.__AF_ATS_REPORTED__[src] = true;
@@ -214,9 +228,7 @@ export const FORM_SCANNER_JS = `
         var found = false;
         for (var i = 0; i < iframes.length; i++) {
           var src = iframes[i].src || iframes[i].getAttribute('src') || '';
-          if (src && ATS_DOMAIN_RE.test(src)) {
-            if (reportAtsIframe(src)) found = true;
-          }
+          if (reportAtsIframe(src)) found = true;
         }
         // Eager-detect via SSR markers each cycle — covers SPAs that add
         // \`#grnhse_app\` after initial page load.
