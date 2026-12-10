@@ -45,7 +45,7 @@ export default function ApplicationAnswersSheet({ count, prepare, fill }) {
         <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.header}>
             <Text style={styles.title}>Application answers</Text>
-            <Text style={styles.hint}>Your answers are saved on this device for the same questions on this site. Manage them in Profile → Saved Answers.</Text>
+            <Text style={styles.hint}>Your answers are saved on this device for reuse across job sites. Employer-specific answers stay on their original site. Manage them in Profile → Saved Answers.</Text>
           </View>
           <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
             {session?.fields.map((field, index) => {

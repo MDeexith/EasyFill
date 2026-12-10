@@ -36,3 +36,13 @@ test('lists and deletes site answers while preserving legacy answers', () => {
   deleteFieldCorrection(key);
   expect(loadFieldCorrections()).toEqual({ 'name|Old answer|text|': 'Old value' });
 });
+
+test('lists portable answers with their readable question and allows deleting them', () => {
+  const key = '["answer-v2","","notice period"]';
+  mergeFieldCorrections({ [key]: '30 days' });
+  expect(listFieldCorrections()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ fingerprint: key, host: '', label: 'notice period', value: '30 days' }),
+  ]));
+  deleteFieldCorrection(key);
+  expect(loadFieldCorrections()[key]).toBeUndefined();
+});

@@ -52,3 +52,62 @@ test('offers unchecked acknowledgments without remembering them, and completes a
   expect(remainingQuestions([field], { q: 'filled' })).toEqual([]);
   expect(answersToRemember([field], { q: 'Yes' }, { q: 'filled' }, url)).toEqual({});
 });
+
+test('reuses personal answers across employers, field ids and presentation changes', () => {
+  const field = { ...question, label: '  What is your notice period? *', widget: 'text' };
+  const memory = answersToRemember([field], { q: '30 days' }, { q: 'filled' }, url);
+  expect(savedAnswers([{ ...field, id: 'different', label: 'Notice period (required)' }], 'https://jobs.lever.co/other/apply', memory)).toEqual({ different: '30 days' });
+});
+
+test('reuses arbitrary personal questions without conflating meaningful context', () => {
+  const field = { ...question, label: 'Which programming languages do you know?' };
+  const memory = answersToRemember([field], { q: 'Python' }, { q: 'filled' }, url);
+  expect(savedAnswers([{ ...field, label: 'Which programming languages do you know? *' }], 'https://other.example/apply', memory)).toEqual({ q: 'Python' });
+  expect(savedAnswers([{ ...field, label: 'Which spoken languages do you know?' }], 'https://other.example/apply', memory)).toEqual({});
+});
+
+test.each(['Have you worked for us before?', 'Why do you want this job?', 'How did you hear about us?', 'Are you authorized to work in this country?'])(
+  'keeps contextual answers scoped: %s', label => {
+    const field = { ...question, label };
+    const memory = answersToRemember([field], { q: 'Yes' }, { q: 'filled' }, url);
+    expect(savedAnswers([field], 'https://other.example/apply', memory)).toEqual({});
+  },
+);
+
+test('reuses unambiguous older personal answers without losing site-specific history', () => {
+  const memory = { '["site-answer-v1","old.example/jobs","notice period"]': '30 days' };
+  const field = { ...question, label: 'What is your notice period?' };
+  expect(savedAnswers([field], url, memory)).toEqual({ q: '30 days' });
+  memory['["site-answer-v1","second.example/jobs","notice period"]'] = '60 days';
+  expect(savedAnswers([field], url, memory)).toEqual({});
+  Object.assign(memory, answersToRemember([field], { q: '90 days' }, { q: 'filled' }, url));
+  expect(savedAnswers([field], 'https://new.example/apply', memory)).toEqual({ q: '90 days' });
+});
+
+test('never saves passwords even through the explicit answer path', () => {
+  const field = { ...question, label: 'Password', type: 'password', widget: 'text' };
+  expect(answersToRemember([field], { q: 'secret' }, { q: 'filled' }, url)).toEqual({});
+});
+
+test.each([
+  ['Total years of work experience', 'How many years of work experience do you have?'],
+  ['Current employer', 'Current company'],
+  ['Current position title', 'Current job title'],
+  ['LinkedIn profile URL', 'LinkedIn'],
+  ['Your GitHub URL', 'GitHub profile'],
+  ['Portfolio website', 'Your portfolio link'],
+])('reuses personal data between %s and %s', (label, target) => {
+  const field = { ...question, label };
+  const memory = answersToRemember([field], { q: 'My answer' }, { q: 'filled' }, url);
+  expect(savedAnswers([{ ...field, label: target }], 'https://other.example/apply', memory)).toEqual({ q: 'My answer' });
+});
+
+test.each([
+  ['Expected salary (INR)', 'Expected salary (USD)'],
+  ['Authorized to work in India?', 'Authorized to work in Canada?'],
+  ['Years of Java experience', 'Years of JavaScript experience'],
+])('keeps distinct personal questions separate: %s versus %s', (label, target) => {
+  const field = { ...question, label };
+  const memory = answersToRemember([field], { q: 'My answer' }, { q: 'filled' }, url);
+  expect(savedAnswers([{ ...field, label: target }], 'https://other.example/apply', memory)).toEqual({});
+});

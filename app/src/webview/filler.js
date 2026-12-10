@@ -1103,6 +1103,7 @@ export function buildCorrectionListenerScript(filledAfIds) {
   document.addEventListener('blur', function(e) {
     var el = e.target;
     if (!el || !el.getAttribute) return;
+    if (el.tagName === 'SELECT' || /^(checkbox|radio|password|file)$/i.test(el.type || '')) return;
     var value = (el.value || el.textContent || '').trim();
     report(el, value);
   }, true);

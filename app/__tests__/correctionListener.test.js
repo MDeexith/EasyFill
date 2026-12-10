@@ -161,6 +161,16 @@ describe('buildCorrectionListenerScript - runtime behavior', () => {
     });
   });
 
+  test('select blur does not overwrite its portable label with an opaque value', () => {
+    const { fakeDocument, fakeWindow, fakeElement, handlers, messages } = createFakeDOM();
+    const el = fakeElement({ 'data-af-id': 'q', tagName: 'SELECT', type: 'select-one',
+      value: 'opaque-123', selectedIndex: 0, options: [{ text: 'Canada', value: 'opaque-123' }] });
+    new Function('document', 'window', buildCorrectionListenerScript([]))(fakeDocument, fakeWindow);
+    handlers.change[0]({ target: el });
+    handlers.blur[0]({ target: el });
+    expect(messages.map(message => message.value)).toEqual(['Canada']);
+  });
+
   test('a <select> with selectedIndex === -1 posts nothing', () => {
     const { fakeDocument, fakeWindow, fakeElement, handlers, messages } = createFakeDOM();
 
